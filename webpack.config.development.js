@@ -39,10 +39,14 @@ console.log('====================================');
 // will be called every time you refresh/reload the dev server.
 const branchName = {
   toString() {
-    const hasGitFolder = fs.existsSync('.git');
-    const gitHead = hasGitFolder ? fs.readFileSync('.git/HEAD', 'utf-8') : '';
-    const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
-    return ref ? ref[1] : 'unknown-branch';
+    try {
+      const gitHead = fs.readFileSync('.git/HEAD', 'utf-8');
+      const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
+      return ref ? ref[1] : 'unknown-branch';
+    } catch {
+      // .git may be missing, or a file (git worktree), so .git/HEAD can't be read
+      return 'unknown-branch';
+    }
   },
 };
 
