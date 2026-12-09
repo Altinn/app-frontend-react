@@ -3,9 +3,11 @@ import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
+import type { JSONSchema7 } from 'json-schema';
 
 import { getFormDataMockForRepGroup } from 'src/__mocks__/getFormDataMockForRepGroup';
 import { defaultDataTypeMock } from 'src/__mocks__/getLayoutSetsMock';
+import { FD } from 'src/features/formData/FormDataWrite';
 import { CheckboxContainerComponent } from 'src/layout/Checkboxes/CheckboxesContainerComponent';
 import { LayoutStyle } from 'src/layout/common.generated';
 import { renderGenericComponentTest } from 'src/test/renderWithProviders';
@@ -362,5 +364,89 @@ describe('CheckboxesContainerComponent', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('listitem')).toHaveTextContent('Du må fylle ut land');
+  });
+
+  it('should keep group values checked when another field in the row has invalid data', async () => {
+    // Regression test for https://github.com/Altinn/app-frontend-react/issues/4428
+    const schema: JSONSchema7 = {
+      type: 'object',
+      properties: {
+        group: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              altinnRowId: { type: 'string' },
+              checked: { type: 'boolean' },
+              value: { type: 'string' },
+              area: { type: 'number' },
+            },
+          },
+        },
+      },
+    };
+
+    function SetArea({ value }: { value: string }) {
+      const setLeafValue = FD.useSetLeafValue();
+      return (
+        <button
+          onClick={() =>
+            setLeafValue({ reference: { dataType: defaultDataTypeMock, field: 'group[0].area' }, newValue: value })
+          }
+        >
+          {`Set area ${value}`}
+        </button>
+      );
+    }
+
+    await renderGenericComponentTest({
+      type: 'Checkboxes',
+      renderer: (props) => (
+        <>
+          <SetArea value='4.' />
+          <SetArea value='4.5' />
+          <CheckboxContainerComponent {...props} />
+        </>
+      ),
+      component: {
+        optionsId: 'countries',
+        dataModelBindings: {
+          group: { dataType: defaultDataTypeMock, field: 'group' },
+          checked: { dataType: defaultDataTypeMock, field: 'group.checked' },
+          simpleBinding: { dataType: defaultDataTypeMock, field: 'group.value' },
+        },
+        deletionStrategy: 'soft',
+        textResourceBindings: { title: 'Land' },
+      },
+      queries: {
+        fetchOptions: () =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          Promise.resolve({ data: threeOptions, headers: {} } as AxiosResponse<IRawOption[], any>),
+        fetchDataModelSchema: async () => schema,
+        fetchFormData: async () => ({
+          group: [
+            { altinnRowId: 'row-1', checked: true, value: 'norway' },
+            { altinnRowId: 'row-2', checked: true, value: 'sweden' },
+          ],
+        }),
+      },
+    });
+
+    const expectChecked = () => {
+      expect(getCheckbox({ name: 'Norway', isChecked: true })).toBeInTheDocument();
+      expect(getCheckbox({ name: 'Sweden', isChecked: true })).toBeInTheDocument();
+      expect(getCheckbox({ name: 'Denmark', isChecked: false })).toBeInTheDocument();
+    };
+    const setArea = (value: string) => fireEvent.click(screen.getByRole('button', { name: `Set area ${value}` }));
+
+    expectChecked();
+
+    // A partially typed number cannot be stored in the data model, so it is kept as invalid data
+    setArea('4.');
+    expectChecked();
+
+    // The value is valid again, but an empty leftover structure may still exist in the invalid data
+    setArea('4.5');
+    expectChecked();
   });
 });
