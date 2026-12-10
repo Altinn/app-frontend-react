@@ -6,6 +6,7 @@ import type { AxiosResponse } from 'axios';
 
 import { getFormDataMockForRepGroup } from 'src/__mocks__/getFormDataMockForRepGroup';
 import { defaultDataTypeMock } from 'src/__mocks__/getLayoutSetsMock';
+import { FD } from 'src/features/formData/FormDataWrite';
 import { CheckboxContainerComponent } from 'src/layout/Checkboxes/CheckboxesContainerComponent';
 import { LayoutStyle } from 'src/layout/common.generated';
 import { renderGenericComponentTest } from 'src/test/renderWithProviders';
@@ -69,6 +70,18 @@ const render = async ({
       ...queries,
     },
   });
+
+function SetAreaInRow({ index }: { index: number }) {
+  const setLeafValue = FD.useSetLeafValue();
+  const set = (newValue: string) =>
+    setLeafValue({ reference: { dataType: defaultDataTypeMock, field: `rows[${index}].area` }, newValue });
+  return (
+    <>
+      <button onClick={() => set('4.')}>set invalid</button>
+      <button onClick={() => set('4.5')}>set valid</button>
+    </>
+  );
+}
 
 const getCheckbox = ({ name, isChecked = false }) =>
   screen.getByRole('checkbox', {
@@ -362,5 +375,76 @@ describe('CheckboxesContainerComponent', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('listitem')).toHaveTextContent('Du må fylle ut land');
+  });
+
+  it('should keep group rows checked while, and after, a field in a row has an invalid value', async () => {
+    await renderGenericComponentTest({
+      type: 'Checkboxes',
+      renderer: (props) => (
+        <>
+          <CheckboxContainerComponent {...props} />
+          <SetAreaInRow index={1} />
+        </>
+      ),
+      component: {
+        optionsId: 'fruits',
+        deletionStrategy: 'soft',
+        dataModelBindings: {
+          group: { dataType: defaultDataTypeMock, field: 'rows' },
+          checked: { dataType: defaultDataTypeMock, field: 'rows.active' },
+          simpleBinding: { dataType: defaultDataTypeMock, field: 'rows.id' },
+        },
+        textResourceBindings: { title: 'Frukt' },
+      },
+      queries: {
+        fetchOptions: () =>
+          Promise.resolve({
+            data: [
+              { label: 'Epler', value: '0' },
+              { label: 'Surkirsebær', value: '3' },
+              { label: 'Moreller', value: '4' },
+            ],
+            headers: {},
+          } as AxiosResponse<IRawOption[]>),
+        fetchFormData: async () => ({
+          rows: [
+            { altinnRowId: 'a', id: '3', active: true },
+            { altinnRowId: 'b', id: '4', active: true },
+          ],
+        }),
+        fetchDataModelSchema: async () => ({
+          type: 'object',
+          properties: {
+            rows: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  altinnRowId: { type: 'string' },
+                  id: { type: 'string' },
+                  active: { type: 'boolean' },
+                  area: { type: 'number' },
+                },
+              },
+            },
+          },
+        }),
+      },
+    });
+
+    const expectChecked = (step: string) => {
+      const state = ['Epler', 'Surkirsebær', 'Moreller'].map(
+        (name) => `${name}=${(screen.getByRole('checkbox', { name }) as HTMLInputElement).checked}`,
+      );
+      expect(`${step}: ${state.join(' ')}`).toBe(`${step}: Epler=false Surkirsebær=true Moreller=true`);
+    };
+
+    expectChecked('initial');
+
+    await userEvent.click(screen.getByRole('button', { name: 'set invalid' }));
+    expectChecked('invalid');
+
+    await userEvent.click(screen.getByRole('button', { name: 'set valid' }));
+    expectChecked('valid again');
   });
 });
