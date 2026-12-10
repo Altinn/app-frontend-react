@@ -39,10 +39,23 @@ console.log('====================================');
 // will be called every time you refresh/reload the dev server.
 const branchName = {
   toString() {
-    const hasGitFolder = fs.existsSync('.git');
-    const gitHead = hasGitFolder ? fs.readFileSync('.git/HEAD', 'utf-8') : '';
-    const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
-    return ref ? ref[1] : 'unknown-branch';
+    try {
+      // In a git worktree, .git is a file pointing to the real git dir ("gitdir: <path>"), which holds HEAD
+      let gitDir = '.git';
+      if (fs.statSync('.git').isFile()) {
+        const pointer = fs.readFileSync('.git', 'utf-8').match(/^gitdir: (.+)$/m);
+        if (!pointer) {
+          return 'unknown-branch';
+        }
+        gitDir = path.resolve(pointer[1].trim());
+      }
+      const gitHead = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf-8');
+      const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
+      return ref ? ref[1] : 'unknown-branch';
+    } catch {
+      // .git may be missing or unreadable
+      return 'unknown-branch';
+    }
   },
 };
 
