@@ -96,10 +96,16 @@ jest.mock('axios');
 if (!globalThis.Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (globalThis as any).Request = class Request {
+    public method: string;
+    public signal: AbortSignal | undefined;
+
     constructor(
       public url: string,
-      public options?: unknown,
-    ) {}
+      public options?: RequestInit,
+    ) {
+      this.method = options?.method?.toUpperCase() ?? 'GET';
+      this.signal = options?.signal ?? undefined;
+    }
   };
 }
 

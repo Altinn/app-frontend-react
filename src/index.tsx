@@ -59,26 +59,18 @@ document.addEventListener('DOMContentLoaded', () => {
             <ViewportWrapper>
               <UiConfigProvider>
                 <RouterProvider
-                  router={createHashRouter(
-                    [
-                      {
-                        path: '*',
-                        element: (
-                          <NavigationEffectProvider>
-                            <ErrorBoundary>
-                              <Root />
-                            </ErrorBoundary>
-                          </NavigationEffectProvider>
-                        ),
-                      },
-                    ],
+                  router={createHashRouter([
                     {
-                      future: {
-                        v7_relativeSplatPath: true,
-                      },
+                      path: '*',
+                      element: (
+                        <NavigationEffectProvider>
+                          <ErrorBoundary>
+                            <Root />
+                          </ErrorBoundary>
+                        </NavigationEffectProvider>
+                      ),
                     },
-                  )}
-                  future={{ v7_startTransition: true }}
+                  ])}
                 />
               </UiConfigProvider>
             </ViewportWrapper>
