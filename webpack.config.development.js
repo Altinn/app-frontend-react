@@ -39,22 +39,21 @@ console.log('====================================');
 // will be called every time you refresh/reload the dev server.
 const branchName = {
   toString() {
-    try {
-      // In a git worktree, .git is a file pointing to the real git dir ("gitdir: <path>"), which holds HEAD
-      let gitDir = '.git';
-      if (fs.statSync('.git').isFile()) {
-        const pointer = fs.readFileSync('.git', 'utf-8').match(/^gitdir: (.+)$/m);
-        if (!pointer) {
-          return 'unknown-branch';
-        }
-        gitDir = path.resolve(pointer[1].trim());
-      }
-      const gitHead = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf-8');
-      const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
+    const readBranch = (headPath) => {
+      const ref = fs.readFileSync(headPath, 'utf-8').match(/ref: refs\/heads\/([^\n]+)/);
       return ref ? ref[1] : 'unknown-branch';
+    };
+    try {
+      // A normal checkout: .git is a folder
+      return readBranch(path.join('.git', 'HEAD'));
     } catch {
-      // .git may be missing or unreadable
-      return 'unknown-branch';
+      // A worktree or submodule: .git is a file pointing at the real git dir
+      try {
+        const pointer = fs.readFileSync('.git', 'utf-8').match(/^gitdir: (.+)$/m);
+        return pointer ? readBranch(path.join(path.resolve(pointer[1].trim()), 'HEAD')) : 'unknown-branch';
+      } catch {
+        return 'unknown-branch';
+      }
     }
   },
 };
