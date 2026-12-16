@@ -6,7 +6,7 @@ import { screen, waitFor } from '@testing-library/react';
 
 import { getIncomingApplicationMetadataMock } from 'src/__mocks__/getApplicationMetadataMock';
 import { getInstanceDataMock } from 'src/__mocks__/getInstanceDataMock';
-import { getLayoutSetsMock } from 'src/__mocks__/getLayoutSetsMock';
+import { defaultDataTypeMock, getLayoutSetsMock } from 'src/__mocks__/getLayoutSetsMock';
 import { getPartyMock, getServiceOwnerPartyMock } from 'src/__mocks__/getPartyMock';
 import { getProcessDataMock } from 'src/__mocks__/getProcessDataMock';
 import { PresentationComponent } from 'src/components/presentation/Presentation';
@@ -15,6 +15,7 @@ import { InstanceProvider } from 'src/features/instance/InstanceContext';
 import { PdfWrapper } from 'src/features/pdf/PdfWrapper';
 import { fetchApplicationMetadata, fetchInstanceData, fetchProcessState } from 'src/queries/queries';
 import { InstanceRouter, renderWithoutInstanceAndLayout } from 'src/test/renderWithProviders';
+import type { ILayoutCollection } from 'src/layout/layout';
 import type { AppQueries } from 'src/queries/types';
 
 const exampleGuid = '75154373-aed4-41f7-95b4-e5b5115c2edc';
@@ -126,6 +127,7 @@ describe('PDFWrapper', () => {
         p.currentTask!.elementType = 'ServiceTask';
         p.processTasks = [
           { elementId: 'Task_1', altinnTaskType: 'data' },
+          { elementId: 'Task_2', altinnTaskType: 'data' },
           { elementId: 'Task_PDF', altinnTaskType: 'pdf' },
         ];
       }),
@@ -143,40 +145,43 @@ describe('PDFWrapper', () => {
           instanceId={exampleInstanceId}
           taskId='Task_PDF'
           initialPage=''
-          query='pdf=1&task=Task_1'
+          query='pdf=1&task=Task_1&task=Task_2'
         >
           {children}
         </InstanceRouter>
       ),
       queries: {
-        fetchLayoutSettings: async () => ({
-          pages: { order: ['Included', 'ExcludedPage'], excludeFromPdf: ['ExcludedPage'] },
-          components: { excludeFromPdf: ['Excluded component'] },
+        fetchLayoutSets: async () => ({
+          sets: [
+            { id: 'first', dataType: defaultDataTypeMock, tasks: ['Task_1'] },
+            { id: 'second', dataType: defaultDataTypeMock, tasks: ['Task_2'] },
+          ],
         }),
-        fetchLayouts: async () => ({
-          Included: {
+        fetchLayoutSettings: async (layoutSetId) => ({
+          pages: { order: ['PageA', 'PageB'], excludeFromPdf: [layoutSetId === 'first' ? 'PageB' : 'PageA'] },
+          components: { excludeFromPdf: [layoutSetId === 'first' ? 'a2' : 'b2'] },
+        }),
+        fetchLayouts: async (layoutSetId) => {
+          const page = (ids: string[]): ILayoutCollection[string] => ({
             data: {
-              layout: ['Visible content', 'Excluded component'].map((id) => ({
+              layout: ids.map((id) => ({
                 id,
                 type: 'Paragraph',
-                textResourceBindings: { title: id },
+                textResourceBindings: { title: `${layoutSetId} ${id}` },
               })),
             },
-          },
-          ExcludedPage: {
-            data: {
-              layout: [{ id: 'page-content', type: 'Paragraph', textResourceBindings: { title: 'Excluded page' } }],
-            },
-          },
-        }),
+          });
+          return { PageA: page(['a1', 'a2']), PageB: page(['b1', 'b2']) };
+        },
       },
     });
 
     await waitFor(() => expect(result.container.querySelector('#readyForPrint')).not.toBeNull(), { timeout: 5000 });
 
-    expect(screen.getByText('Visible content')).toBeInTheDocument();
-    expect(screen.queryByText('Excluded component')).not.toBeInTheDocument();
-    expect(screen.queryByText('Excluded page')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^(first|second) [ab][12]$/).map((e) => e.textContent)).toEqual([
+      'first a1',
+      'second b1',
+    ]);
   });
 
   it('should render PDF with correct sender for user', async () => {
