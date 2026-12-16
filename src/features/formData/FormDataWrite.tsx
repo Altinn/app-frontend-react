@@ -913,7 +913,10 @@ export const FD = {
         const field = bindings[key].field;
         const dataType = bindings[key].dataType;
         const invalidValue = dot.pick(field, s.dataModels[dataType]?.invalidCurrentData);
-        if (invalidValue !== undefined) {
+        // Invalid data only ever holds leaf values. If the binding points to an object or array (such as a
+        // repeating group), picking from invalid data gives us a partial (or empty leftover) structure that must
+        // not replace the real data.
+        if (invalidValue !== undefined && (invalidValue === null || typeof invalidValue !== 'object')) {
           out[key] = invalidValue;
           continue;
         }

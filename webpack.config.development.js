@@ -39,10 +39,22 @@ console.log('====================================');
 // will be called every time you refresh/reload the dev server.
 const branchName = {
   toString() {
-    const hasGitFolder = fs.existsSync('.git');
-    const gitHead = hasGitFolder ? fs.readFileSync('.git/HEAD', 'utf-8') : '';
-    const ref = gitHead.match(/ref: refs\/heads\/([^\n]+)/);
-    return ref ? ref[1] : 'unknown-branch';
+    const readBranch = (headPath) => {
+      const ref = fs.readFileSync(headPath, 'utf-8').match(/ref: refs\/heads\/([^\n]+)/);
+      return ref ? ref[1] : 'unknown-branch';
+    };
+    try {
+      // A normal checkout: .git is a folder
+      return readBranch(path.join('.git', 'HEAD'));
+    } catch {
+      // A worktree or submodule: .git is a file pointing at the real git dir
+      try {
+        const pointer = fs.readFileSync('.git', 'utf-8').match(/^gitdir: (.+)$/m);
+        return pointer ? readBranch(path.join(path.resolve(pointer[1].trim()), 'HEAD')) : 'unknown-branch';
+      } catch {
+        return 'unknown-branch';
+      }
+    }
   },
 };
 
