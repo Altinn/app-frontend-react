@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { defaultMockDataElementId } from 'src/__mocks__/getInstanceDataMock';
@@ -243,11 +243,17 @@ describe('Form', () => {
     logWarnOnceSpy.mockRestore();
   });
 
+  it('should remove the validate query parameter after validating the page', async () => {
+    const { routerRef } = await render({ query: 'validate=true' });
+    await waitFor(() => expect(routerRef.current?.state.location.search).toBe(''));
+  });
+
   type RenderOptions = {
     layout?: ILayout;
     validationIssues?: BackendValidationIssue[];
     layoutTextId?: string;
     layoutTextValue?: string;
+    query?: string;
   };
 
   async function render({
@@ -255,10 +261,12 @@ describe('Form', () => {
     validationIssues = [],
     layoutTextId = mockLayoutId,
     layoutTextValue = mockLayoutName,
+    query,
   }: RenderOptions = {}) {
-    await renderWithInstanceAndLayout({
+    return await renderWithInstanceAndLayout({
       renderer: () => <Form />,
       initialPage: mockLayoutId,
+      query,
       queries: {
         fetchFormData: async () => ({
           Group: [
