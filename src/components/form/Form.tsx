@@ -53,7 +53,7 @@ export function FormPage({ currentPageId }: { currentPageId: string | undefined 
       onFormSubmitValidation();
       setSearchParams((params) => {
         params.delete(SearchParams.Validate);
-        return searchParams;
+        return params;
       });
     }
   }, [onFormSubmitValidation, searchParams, setSearchParams, shouldValidateFormPage]);
