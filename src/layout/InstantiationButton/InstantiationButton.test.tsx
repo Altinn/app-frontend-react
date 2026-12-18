@@ -34,7 +34,6 @@ const render = async (validity: { validFrom?: string; validTo?: string } = {}) =
       <MemoryRouter
         basename='/ttd/test'
         initialEntries={['/ttd/test']}
-        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
       >
         <Routes>
           <Route
